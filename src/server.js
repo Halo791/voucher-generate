@@ -133,6 +133,43 @@ async function fetchStats() {
   return rows[0] || { total: 0, available: 0, claimed: 0 };
 }
 
+async function fetchNextAvailableVoucher(code) {
+  const { rows: currentRows } = await pool.query(
+    'SELECT created_at FROM vouchers WHERE voucher_code = $1 LIMIT 1',
+    [code],
+  );
+
+  const currentCreatedAt = currentRows[0]?.created_at || null;
+  if (!currentCreatedAt) {
+    const { rows } = await pool.query(
+      `SELECT * FROM vouchers
+       WHERE status = 'available'
+       ORDER BY created_at ASC
+       LIMIT 1`,
+    );
+    return rows[0] || null;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT * FROM vouchers
+     WHERE status = 'available'
+       AND created_at > $1
+     ORDER BY created_at ASC
+     LIMIT 1`,
+    [currentCreatedAt],
+  );
+
+  if (rows[0]) return rows[0];
+
+  const fallback = await pool.query(
+    `SELECT * FROM vouchers
+     WHERE status = 'available'
+     ORDER BY created_at ASC
+     LIMIT 1`,
+  );
+  return fallback.rows[0] || null;
+}
+
 app.get('/api/health', async (_req, res) => {
   try {
     const result = await pool.query('SELECT NOW() AS now');
@@ -261,6 +298,21 @@ app.get('/api/voucher/:code', async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ ok: false, message: 'Gagal mengambil data voucher.' });
+  }
+});
+
+app.get('/api/voucher/:code/next', async (req, res) => {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const nextVoucher = await fetchNextAvailableVoucher(code);
+    if (!nextVoucher) {
+      return res.json({ ok: true, voucher: null, message: 'Tidak ada voucher available berikutnya.' });
+    }
+
+    res.json({ ok: true, voucher: mapVoucherRow(nextVoucher) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ ok: false, message: 'Gagal mengambil voucher berikutnya.' });
   }
 });
 

@@ -118,6 +118,43 @@ async function fetchStats() {
   return rows[0] || { total: 0, available: 0, claimed: 0 };
 }
 
+async function fetchNextAvailableVoucher(code) {
+  const { rows: currentRows } = await pool.query(
+    'SELECT created_at FROM vouchers WHERE voucher_code = $1 LIMIT 1',
+    [code],
+  );
+
+  const currentCreatedAt = currentRows[0]?.created_at || null;
+  if (!currentCreatedAt) {
+    const { rows } = await pool.query(
+      `SELECT * FROM vouchers
+       WHERE status = 'available'
+       ORDER BY created_at ASC
+       LIMIT 1`,
+    );
+    return rows[0] || null;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT * FROM vouchers
+     WHERE status = 'available'
+       AND created_at > $1
+     ORDER BY created_at ASC
+     LIMIT 1`,
+    [currentCreatedAt],
+  );
+
+  if (rows[0]) return rows[0];
+
+  const fallback = await pool.query(
+    `SELECT * FROM vouchers
+     WHERE status = 'available'
+     ORDER BY created_at ASC
+     LIMIT 1`,
+  );
+  return fallback.rows[0] || null;
+}
+
 function json(statusCode, payload, headers = {}) {
   return {
     statusCode,
@@ -297,6 +334,21 @@ async function handleGetVoucher(code, origin) {
   }
 }
 
+async function handleGetNextVoucher(code, origin) {
+  try {
+    const normalizedCode = String(code || '').trim().toUpperCase();
+    const nextVoucher = await fetchNextAvailableVoucher(normalizedCode);
+    if (!nextVoucher) {
+      return json(200, { ok: true, voucher: null, message: 'Tidak ada voucher available berikutnya.' });
+    }
+
+    return json(200, { ok: true, voucher: mapVoucherRow(nextVoucher, origin) });
+  } catch (error) {
+    console.error(error);
+    return json(500, { ok: false, message: 'Gagal mengambil voucher berikutnya.' });
+  }
+}
+
 async function handleClaim(event, origin) {
   const body = parseBody(event);
   const code = String(body.code || '').trim().toUpperCase();
@@ -452,7 +504,11 @@ export const handler = async (event) => {
   if (routePath === '/admin/vouchers' && method === 'GET') return handleGetVouchers(event, origin);
   if (routePath === '/admin/generate' && method === 'POST') return handleGenerate(event, origin);
   if (routePath.startsWith('/voucher/') && method === 'GET') {
-    return handleGetVoucher(routePath.replace('/voucher/', ''), origin);
+    const voucherPath = routePath.replace('/voucher/', '');
+    if (voucherPath.endsWith('/next')) {
+      return handleGetNextVoucher(voucherPath.replace(/\/next$/, ''), origin);
+    }
+    return handleGetVoucher(voucherPath, origin);
   }
   if (routePath === '/claim' && method === 'POST') return handleClaim(event, origin);
   if (routePath === '/admin/export.csv' && method === 'GET') return handleExportCsv();

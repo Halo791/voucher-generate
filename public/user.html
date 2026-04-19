@@ -47,7 +47,7 @@
 
         <div class="notice">
           <strong>Tip cepat</strong>
-          <div class="small muted" style="margin-top: 6px;">Kalau kamu punya QR, klik scan. Kalau sudah punya kodenya, tinggal tempel di kolom voucher.</div>
+          <div class="small muted" style="margin-top: 6px;">Kalau kamu punya QR, klik scan. Kalau voucher berhasil diklaim lewat scan, sistem akan langsung menyiapkan voucher berikutnya.</div>
         </div>
 
         <div id="voucherNotice" class="notice">Belum ada voucher yang dipilih.</div>
@@ -103,7 +103,7 @@
 
         <div class="feature-card">
           <strong>Alur yang nyaman</strong>
-          <p>Setelah QR terbaca, kolom kode akan terisi otomatis, voucher dicek, lalu kamu tinggal klaim tanpa input ulang.</p>
+          <p>Setelah QR terbaca, kolom kode akan terisi otomatis, voucher dicek, lalu admin akan menampilkan QR voucher berikutnya di layar dashboard.</p>
         </div>
 
         <div class="notice">
@@ -198,8 +198,9 @@
     async function handleClaim(event) {
       event.preventDefault();
       claimResult.innerHTML = '';
+      const claimedCode = codeInput.value.trim().toUpperCase();
       const payload = {
-        code: codeInput.value.trim().toUpperCase(),
+        code: claimedCode,
         name: nameInput.value.trim(),
         phone: phoneInput.value.trim(),
         email: emailInput.value.trim(),

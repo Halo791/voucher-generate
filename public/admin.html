@@ -210,6 +210,9 @@
 
     let vouchers = [];
     let qrInstance = null;
+    let lastStats = null;
+    let hasLoadedOnce = false;
+    let lastAutoOpenedCode = null;
 
     function formatDate(value) {
       if (!value) return '-';
@@ -222,6 +225,14 @@
 
     function showNotice(target, type, message) {
       target.innerHTML = `<div class="notice ${type}">${message}</div>`;
+    }
+
+    function parseEventDetail(event) {
+      try {
+        return JSON.parse(event.data || '{}');
+      } catch {
+        return {};
+      }
     }
 
     async function fetchHealth() {
@@ -237,7 +248,41 @@
       }
     }
 
-    async function loadVouchers() {
+    async function openNextAvailableQrFromCode(code) {
+      if (!code) return false;
+      try {
+        const res = await fetch(`/api/voucher/${encodeURIComponent(code)}/next`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Gagal mengambil QR berikutnya');
+
+        if (!data.voucher) {
+          serverNotice.className = 'notice warn';
+          serverNotice.textContent = 'Tidak ada voucher available berikutnya untuk ditampilkan.';
+          return false;
+        }
+
+        openQr(data.voucher.code);
+        serverNotice.className = 'notice success';
+        serverNotice.textContent = `QR voucher berikutnya otomatis dibuka: ${data.voucher.code}`;
+        return true;
+      } catch (error) {
+        serverNotice.className = 'notice warn';
+        serverNotice.textContent = `Gagal membuka QR berikutnya: ${error.message}`;
+        return false;
+      }
+    }
+
+    function openFirstAvailableQr() {
+      const voucher = vouchers.find((item) => item.status === 'available');
+      if (!voucher) return false;
+      if (voucher.code === lastAutoOpenedCode) return false;
+      openQr(voucher.code);
+      serverNotice.className = 'notice success';
+      serverNotice.textContent = `QR voucher tersedia otomatis dibuka: ${voucher.code}`;
+      return true;
+    }
+
+    async function loadVouchers(options = {}) {
       const params = new URLSearchParams({
         search: searchInput.value.trim(),
         status: statusFilter.value,
@@ -253,6 +298,20 @@
         statAvailable.textContent = data.stats.available || 0;
         statClaimed.textContent = data.stats.claimed || 0;
         renderTable();
+
+        const statsChanged = lastStats
+          ? lastStats.total !== data.stats.total
+            || lastStats.available !== data.stats.available
+            || lastStats.claimed !== data.stats.claimed
+          : false;
+        lastStats = data.stats;
+
+        if (options.autoOpenFromCode) {
+          await openNextAvailableQrFromCode(options.autoOpenFromCode);
+        } else if (options.fallbackAutoOpen && hasLoadedOnce && statsChanged && !qrModal.classList.contains('show')) {
+          openFirstAvailableQr();
+        }
+        hasLoadedOnce = true;
       } catch (error) {
         voucherBody.innerHTML = `<tr><td colspan="7" class="muted">${error.message}</td></tr>`;
       }
@@ -308,6 +367,7 @@
     function openQr(code) {
       const voucher = vouchers.find((item) => item.code === code);
       if (!voucher) return;
+      lastAutoOpenedCode = code;
       qrModal.classList.add('show');
       qrCodeLabel.textContent = code;
       claimUrlInput.value = voucher.claimUrl;
@@ -349,8 +409,13 @@
         serverNotice.className = 'notice success';
         serverNotice.textContent = 'Realtime aktif. Dashboard akan diperbarui otomatis saat ada perubahan voucher.';
       });
-      source.addEventListener('vouchers-updated', () => {
-        loadVouchers();
+      source.addEventListener('vouchers-updated', (event) => {
+        const payload = parseEventDetail(event);
+        if (payload.reason === 'claimed' && payload.code) {
+          loadVouchers({ autoOpenFromCode: payload.code });
+          return;
+        }
+        loadVouchers({ fallbackAutoOpen: true });
       });
       source.onerror = () => {
         if (source) source.close();
