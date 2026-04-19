@@ -1,0 +1,19 @@
+{
+  "name": "voucher-online-app",
+  "version": "1.0.0",
+  "description": "Full online voucher claim system with admin dashboard, user claim page, QR flow, and PostgreSQL storage.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pdfkit": "^0.17.2",
+    "pg": "^8.16.0"
+  }
+}

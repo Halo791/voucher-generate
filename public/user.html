@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claim Voucher</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://unpkg.com/html5-qrcode" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <div class="brand-badge">V</div>
+        <div class="brand-copy">
+          <strong>Claim Voucher</strong>
+          <small>Claim lewat kode atau scan QR dengan langkah yang lebih jelas</small>
+        </div>
+      </a>
+      <nav class="nav">
+        <a href="/">Beranda</a>
+        <a href="/admin.html">Admin</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page-shell">
+    <section class="page-hero">
+      <div class="hero-copy">
+        <span class="eyebrow">Halaman user</span>
+        <h1 class="hero-title">Claim voucher dengan cepat, aman, dan tanpa kebingungan.</h1>
+        <p class="hero-subtitle muted">
+          Cukup masukkan kode voucher atau scan QR. Sistem akan memeriksa status voucher lebih dulu agar kamu tahu apakah voucher masih tersedia.
+        </p>
+      </div>
+    </section>
+
+    <section class="hero-grid">
+      <article class="card stack">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Langkah 1</span>
+            <h2>Isi data claim</h2>
+            <p class="muted small">Info dasar dibutuhkan supaya admin tahu voucher sudah dipakai oleh siapa.</p>
+          </div>
+        </div>
+
+        <div class="notice">
+          <strong>Tip cepat</strong>
+          <div class="small muted" style="margin-top: 6px;">Kalau kamu punya QR, klik scan. Kalau sudah punya kodenya, tinggal tempel di kolom voucher.</div>
+        </div>
+
+        <div id="voucherNotice" class="notice">Belum ada voucher yang dipilih.</div>
+
+        <form id="claimForm" class="stack">
+          <div class="field">
+            <label for="code">Kode voucher</label>
+            <input id="code" name="code" type="text" placeholder="Contoh: PROMO-20260419-AB12CD34" required />
+            <div class="hint">Kode akan otomatis diperiksa setelah diisi atau setelah QR dibaca.</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="name">Nama</label>
+              <input id="name" name="name" type="text" placeholder="Nama lengkap" required />
+            </div>
+            <div class="field">
+              <label for="phone">Nomor HP</label>
+              <input id="phone" name="phone" type="text" placeholder="08xxxxxxxxxx" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" placeholder="nama@email.com" />
+          </div>
+
+          <div class="action-bar">
+            <button class="btn btn-primary" type="submit">Claim Sekarang</button>
+            <button class="btn" id="checkButton" type="button">Cek Voucher</button>
+          </div>
+        </form>
+
+        <div id="claimResult"></div>
+      </article>
+
+      <aside class="card stack">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Langkah 2</span>
+            <h2>Scan QR</h2>
+            <p class="muted small">Scanner hanya aktif kalau kamu membutuhkannya, jadi halaman tetap terasa ringan.</p>
+          </div>
+        </div>
+
+        <div class="scanner-status" id="scannerStatus">Scanner belum aktif</div>
+        <div id="reader" class="qr-box">Scanner belum dijalankan.</div>
+
+        <div class="action-bar">
+          <button class="btn btn-primary" id="startScannerBtn" type="button">Mulai Scan</button>
+          <button class="btn btn-danger" id="stopScannerBtn" type="button">Stop Scanner</button>
+        </div>
+
+        <div class="feature-card">
+          <strong>Alur yang nyaman</strong>
+          <p>Setelah QR terbaca, kolom kode akan terisi otomatis, voucher dicek, lalu kamu tinggal klaim tanpa input ulang.</p>
+        </div>
+
+        <div class="notice">
+          <strong>Perhatian</strong>
+          <div class="small muted" style="margin-top: 6px;">Pastikan perangkat memberi izin kamera jika ingin memakai fitur scan QR.</div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const claimForm = document.getElementById('claimForm');
+    const codeInput = document.getElementById('code');
+    const nameInput = document.getElementById('name');
+    const phoneInput = document.getElementById('phone');
+    const emailInput = document.getElementById('email');
+    const voucherNotice = document.getElementById('voucherNotice');
+    const claimResult = document.getElementById('claimResult');
+    const checkButton = document.getElementById('checkButton');
+    const startScannerBtn = document.getElementById('startScannerBtn');
+    const stopScannerBtn = document.getElementById('stopScannerBtn');
+    const scannerStatus = document.getElementById('scannerStatus');
+
+    let scanner = null;
+    let scannerRunning = false;
+
+    function showNotice(target, type, message) {
+      target.innerHTML = `<div class="notice ${type}">${message}</div>`;
+    }
+
+    function setVoucherNotice(type, message) {
+      voucherNotice.className = `notice ${type}`;
+      voucherNotice.innerHTML = message;
+    }
+
+    function setScannerState(state, message) {
+      scannerStatus.textContent = message;
+      scannerStatus.dataset.state = state;
+    }
+
+    function setScannerButtons(running) {
+      startScannerBtn.disabled = running;
+      stopScannerBtn.disabled = !running;
+      startScannerBtn.textContent = running ? 'Scanner aktif' : 'Mulai Scan';
+      stopScannerBtn.textContent = 'Stop Scanner';
+    }
+
+    function formatDate(value) {
+      if (!value) return '-';
+      return new Date(value).toLocaleString('id-ID');
+    }
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
+    }
+
+    function parseCodeFromText(text) {
+      try {
+        const parsed = new URL(text);
+        return parsed.searchParams.get('code') || text;
+      } catch {
+        return text;
+      }
+    }
+
+    async function checkVoucher() {
+      const code = codeInput.value.trim().toUpperCase();
+      if (!code) {
+        setVoucherNotice('warn', 'Masukkan kode voucher terlebih dahulu.');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/voucher/${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Voucher tidak valid');
+
+        const voucher = data.voucher;
+        if (voucher.status === 'claimed') {
+          setVoucherNotice('warn', `Voucher <strong>${voucher.code}</strong> sudah diklaim oleh <strong>${voucher.claimedByName || 'user lain'}</strong> pada ${formatDate(voucher.claimedAt)}.`);
+          return;
+        }
+        if (data.expired) {
+          setVoucherNotice('error', `Voucher <strong>${voucher.code}</strong> sudah kedaluwarsa pada ${formatDate(voucher.expiresAt)}.`);
+          return;
+        }
+        setVoucherNotice('success', `Voucher <strong>${voucher.code}</strong> tersedia • ${voucher.title} • ${formatCurrency(voucher.promoValue)}${voucher.expiresAt ? ` • berlaku sampai ${formatDate(voucher.expiresAt)}` : ''}`);
+      } catch (error) {
+        setVoucherNotice('error', error.message);
+      }
+    }
+
+    async function handleClaim(event) {
+      event.preventDefault();
+      claimResult.innerHTML = '';
+      const payload = {
+        code: codeInput.value.trim().toUpperCase(),
+        name: nameInput.value.trim(),
+        phone: phoneInput.value.trim(),
+        email: emailInput.value.trim(),
+      };
+      try {
+        const res = await fetch('/api/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Claim gagal');
+        showNotice(claimResult, 'success', `Voucher <strong>${data.voucher.code}</strong> berhasil diklaim. Admin akan langsung melihat statusnya sebagai <strong>claimed</strong>.`);
+        setVoucherNotice('success', `Claim berhasil pada ${formatDate(data.voucher.claimedAt)}.`);
+        claimForm.reset();
+        codeInput.focus();
+      } catch (error) {
+        showNotice(claimResult, 'error', error.message);
+      }
+    }
+
+    async function startScanner() {
+      if (scannerRunning) return;
+      if (!window.Html5Qrcode) {
+        showNotice(claimResult, 'error', 'Library scanner belum selesai dimuat.');
+        return;
+      }
+      scanner = new Html5Qrcode('reader');
+      setScannerState('loading', 'Menyiapkan kamera...');
+      setScannerButtons(true);
+      try {
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            const parsedCode = parseCodeFromText(decodedText).trim().toUpperCase();
+            codeInput.value = parsedCode;
+            checkVoucher();
+            stopScanner();
+          },
+          () => {}
+        );
+        scannerRunning = true;
+        setScannerState('active', 'Scanner aktif, arahkan ke QR voucher');
+      } catch (error) {
+        setScannerButtons(false);
+        setScannerState('error', 'Scanner gagal diaktifkan');
+        showNotice(claimResult, 'error', `Gagal memulai scanner: ${error.message}`);
+      }
+    }
+
+    async function stopScanner() {
+      if (!scanner || !scannerRunning) {
+        setScannerButtons(false);
+        setScannerState('idle', 'Scanner belum aktif');
+        return;
+      }
+      try {
+        await scanner.stop();
+        await scanner.clear();
+      } catch {}
+      scannerRunning = false;
+      scanner = null;
+      document.getElementById('reader').innerHTML = 'Scanner dihentikan.';
+      setScannerButtons(false);
+      setScannerState('idle', 'Scanner dihentikan');
+    }
+
+    checkButton.addEventListener('click', checkVoucher);
+    claimForm.addEventListener('submit', handleClaim);
+    startScannerBtn.addEventListener('click', startScanner);
+    stopScannerBtn.addEventListener('click', stopScanner);
+    codeInput.addEventListener('input', () => {
+      codeInput.value = codeInput.value.toUpperCase();
+    });
+    codeInput.addEventListener('change', checkVoucher);
+
+    const prefilledCode = new URLSearchParams(window.location.search).get('code');
+    if (prefilledCode) {
+      codeInput.value = prefilledCode.toUpperCase();
+      checkVoucher();
+    }
+    setScannerButtons(false);
+    setScannerState('idle', 'Scanner belum aktif');
+  </script>
+</body>
+</html>

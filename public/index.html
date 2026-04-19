@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Voucher Online</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <div class="brand-badge">V</div>
+        <div class="brand-copy">
+          <strong>Sistem Voucher Online</strong>
+          <small>Alur sederhana: admin generate, user claim, data tersimpan realtime</small>
+        </div>
+      </a>
+      <nav class="nav">
+        <a href="/admin.html">Admin Dashboard</a>
+        <a href="/user.html">Halaman User</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page-shell">
+    <section class="page-hero">
+      <div class="hero-copy">
+        <span class="eyebrow">Voucher flow yang lebih jelas</span>
+        <h1 class="hero-title">Buat, bagikan, dan klaim voucher tanpa langkah yang membingungkan.</h1>
+        <p class="hero-subtitle muted">
+          Aplikasi ini dirancang supaya admin bisa kerja cepat dan user bisa claim dengan nyaman.
+          Tampilan dibuat lebih hangat, lebih rapi, dan lebih mudah dipahami di desktop maupun mobile.
+        </p>
+      </div>
+
+      <div class="summary-strip">
+        <div class="summary-item">
+          <span>Untuk admin</span>
+          <strong>Generate voucher sekali klik</strong>
+        </div>
+        <div class="summary-item">
+          <span>Untuk user</span>
+          <strong>Claim via kode atau QR</strong>
+        </div>
+        <div class="summary-item">
+          <span>Untuk tim</span>
+          <strong>Update realtime ke dashboard</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero-grid">
+      <article class="card stack">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Ringkasan produk</span>
+            <h2>Alur kerja yang singkat dan nyaman.</h2>
+            <p class="muted">Semua voucher disimpan di PostgreSQL, dan perubahan status langsung muncul di dashboard admin.</p>
+          </div>
+        </div>
+
+        <ul class="hero-list">
+          <li>Admin dapat membuat voucher unik dalam jumlah banyak sekaligus.</li>
+          <li>User cukup memasukkan kode atau memindai QR untuk claim.</li>
+          <li>Status voucher langsung berubah menjadi <strong>claimed</strong> saat berhasil dipakai.</li>
+          <li>Laporan bisa diekspor ke CSV maupun PDF tanpa langkah tambahan.</li>
+        </ul>
+
+        <div class="action-bar" style="margin-top: 6px;">
+          <a class="btn btn-primary" href="/admin.html">Masuk Dashboard Admin</a>
+          <a class="btn" href="/user.html">Buka Halaman User</a>
+        </div>
+      </article>
+
+      <aside class="card stack">
+        <div>
+          <span class="eyebrow">Teknologi</span>
+          <h3>Arsitektur singkat</h3>
+          <p class="muted small">Frontend HTML + CSS + JavaScript, backend Express API, database PostgreSQL, sinkron realtime via Server-Sent Events.</p>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-card">
+            <strong>API kesehatan</strong>
+            <p>Endpoint <span class="kbd">/api/health</span> mengecek server dan koneksi database.</p>
+          </div>
+          <div class="feature-card">
+            <strong>QR claim</strong>
+            <p>QR mengarah ke <span class="kbd">/user.html?code=VOUCHER-CODE</span> agar user langsung masuk ke voucher yang benar.</p>
+          </div>
+          <div class="feature-card">
+            <strong>Realtime</strong>
+            <p>Dashboard admin menerima pembaruan otomatis saat voucher digenerate atau diklaim.</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    Dibuat agar siap dipasang ke hosting Node.js seperti Render, Railway, VPS, atau server sendiri.
+  </footer>
+</body>
+</html>

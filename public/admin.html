@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Voucher Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <div class="brand-badge">V</div>
+        <div class="brand-copy">
+          <strong>Voucher Admin</strong>
+          <small>Generate voucher dan pantau claim realtime</small>
+        </div>
+      </a>
+      <nav class="nav">
+        <a href="/">Beranda</a>
+        <a href="/user.html">Halaman User</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page-shell stack">
+    <section class="page-hero">
+      <div class="hero-copy">
+        <span class="eyebrow">Dashboard admin</span>
+        <h1 class="hero-title">Kelola voucher dengan tampilan yang lebih rapi dan cepat dipahami.</h1>
+        <p class="hero-subtitle muted">
+          Generate voucher baru, pantau status claim, dan export laporan kapan saja. Semua dibuat lebih sederhana supaya admin tidak perlu membaca layar terlalu lama.
+        </p>
+      </div>
+
+      <div class="summary-strip">
+        <div class="summary-item">
+          <span>Total voucher</span>
+          <strong id="statTotal">0</strong>
+        </div>
+        <div class="summary-item">
+          <span>Available</span>
+          <strong id="statAvailable">0</strong>
+        </div>
+        <div class="summary-item">
+          <span>Claimed</span>
+          <strong id="statClaimed">0</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="card stack">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">Status sistem</span>
+          <h2>Dashboard Admin</h2>
+          <p class="muted">Buat voucher baru, lihat status claim, lalu export laporan kapan saja.</p>
+        </div>
+        <div class="toolbar">
+          <a class="btn" href="/api/admin/export.csv">Export CSV</a>
+          <a class="btn" href="/api/admin/export.pdf">Export PDF</a>
+        </div>
+      </div>
+
+      <div id="serverNotice" class="notice">Menghubungkan ke server...</div>
+    </section>
+
+    <section class="grid-2">
+      <article class="card stack">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Generate</span>
+            <h2>Generate voucher</h2>
+            <p class="muted small">Admin bisa membuat banyak voucher unik sekaligus dalam sekali submit.</p>
+          </div>
+        </div>
+
+        <form id="generateForm" class="stack">
+          <div class="grid-2">
+            <div class="field">
+              <label for="count">Jumlah voucher</label>
+              <input id="count" name="count" type="number" min="1" max="500" value="10" required />
+            </div>
+            <div class="field">
+              <label for="prefix">Prefix kode</label>
+              <input id="prefix" name="prefix" type="text" value="PROMO" maxlength="12" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="title">Nama promo</label>
+              <input id="title" name="title" type="text" value="Voucher Promo" required />
+            </div>
+            <div class="field">
+              <label for="promoValue">Nilai promo (Rp)</label>
+              <input id="promoValue" name="promoValue" type="number" min="0" step="1000" value="50000" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="expiresAt">Tanggal kedaluwarsa</label>
+            <input id="expiresAt" name="expiresAt" type="datetime-local" />
+            <div class="hint">Jika dikosongkan, voucher tetap berlaku sampai dipakai.</div>
+          </div>
+
+          <button class="btn btn-primary" type="submit">Generate Voucher</button>
+        </form>
+
+        <div id="generateNotice"></div>
+      </article>
+
+      <article class="card stack">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Filter</span>
+            <h2>Filter data</h2>
+            <p class="muted small">Cari kode voucher, nama promo, atau data user yang sudah melakukan claim.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="searchInput">Cari</label>
+            <input id="searchInput" type="text" placeholder="Contoh: PROMO, Endra, 0812..." />
+          </div>
+          <div class="field">
+            <label for="statusFilter">Status</label>
+            <select id="statusFilter">
+              <option value="all">Semua</option>
+              <option value="available">Available</option>
+              <option value="claimed">Claimed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="notice">
+          <strong>Realtime aktif.</strong>
+          <div class="small muted" style="margin-top: 6px;">Kalau user claim voucher dari halaman user, tabel admin akan dimuat ulang otomatis.</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="card stack">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">Data</span>
+          <h2>Data voucher</h2>
+          <p class="muted small">Klik tombol QR untuk menampilkan kode QR yang akan diarahkan ke halaman claim user.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kode</th>
+              <th>Promo</th>
+              <th>Status</th>
+              <th>Expired</th>
+              <th>Claimed by</th>
+              <th>Waktu claim</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="voucherBody">
+            <tr><td colspan="7" class="muted">Memuat data voucher...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="qrModal" class="modal" aria-hidden="true">
+    <div class="modal-card stack">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">QR voucher</span>
+          <h3 style="margin-bottom: 6px;">Kode QR untuk claim</h3>
+          <p id="qrCodeLabel" class="muted small">-</p>
+        </div>
+        <button class="btn" id="closeQrBtn" type="button">Tutup</button>
+      </div>
+      <div id="qrCanvas" class="qr-box"></div>
+      <div class="field">
+        <label for="claimUrlInput">Claim URL</label>
+        <input id="claimUrlInput" readonly />
+      </div>
+      <button class="btn btn-primary" id="copyClaimUrlBtn" type="button">Copy URL</button>
+    </div>
+  </div>
+
+  <script>
+    const serverNotice = document.getElementById('serverNotice');
+    const generateForm = document.getElementById('generateForm');
+    const generateNotice = document.getElementById('generateNotice');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const voucherBody = document.getElementById('voucherBody');
+    const statTotal = document.getElementById('statTotal');
+    const statAvailable = document.getElementById('statAvailable');
+    const statClaimed = document.getElementById('statClaimed');
+    const qrModal = document.getElementById('qrModal');
+    const qrCanvas = document.getElementById('qrCanvas');
+    const qrCodeLabel = document.getElementById('qrCodeLabel');
+    const claimUrlInput = document.getElementById('claimUrlInput');
+    const copyClaimUrlBtn = document.getElementById('copyClaimUrlBtn');
+    const closeQrBtn = document.getElementById('closeQrBtn');
+
+    let vouchers = [];
+    let qrInstance = null;
+
+    function formatDate(value) {
+      if (!value) return '-';
+      return new Date(value).toLocaleString('id-ID');
+    }
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
+    }
+
+    function showNotice(target, type, message) {
+      target.innerHTML = `<div class="notice ${type}">${message}</div>`;
+    }
+
+    async function fetchHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Server error');
+        serverNotice.className = 'notice success';
+        serverNotice.innerHTML = `Server online • Database terhubung • ${new Date(data.serverTime).toLocaleString('id-ID')}`;
+      } catch (error) {
+        serverNotice.className = 'notice error';
+        serverNotice.textContent = `Server bermasalah: ${error.message}`;
+      }
+    }
+
+    async function loadVouchers() {
+      const params = new URLSearchParams({
+        search: searchInput.value.trim(),
+        status: statusFilter.value,
+        limit: '500',
+      });
+      voucherBody.innerHTML = '<tr><td colspan="7" class="muted">Memuat data...</td></tr>';
+      try {
+        const res = await fetch(`/api/admin/vouchers?${params.toString()}`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Gagal memuat voucher');
+        vouchers = data.vouchers || [];
+        statTotal.textContent = data.stats.total || 0;
+        statAvailable.textContent = data.stats.available || 0;
+        statClaimed.textContent = data.stats.claimed || 0;
+        renderTable();
+      } catch (error) {
+        voucherBody.innerHTML = `<tr><td colspan="7" class="muted">${error.message}</td></tr>`;
+      }
+    }
+
+    function renderTable() {
+      if (!vouchers.length) {
+        voucherBody.innerHTML = '<tr><td colspan="7" class="empty-state">Belum ada voucher yang cocok dengan filter ini.</td></tr>';
+        return;
+      }
+      voucherBody.innerHTML = vouchers.map((voucher) => `
+        <tr>
+          <td>
+            <strong>${voucher.code}</strong>
+            <div class="muted small">${formatCurrency(voucher.promoValue)}</div>
+          </td>
+          <td>
+            <strong>${voucher.title}</strong>
+            <div class="muted small">dibuat ${formatDate(voucher.createdAt)}</div>
+          </td>
+          <td><span class="badge ${voucher.status}">${voucher.status}</span></td>
+          <td>${formatDate(voucher.expiresAt)}</td>
+          <td>
+            <strong>${voucher.claimedByName || '-'}</strong>
+            <div class="muted small">${voucher.claimedByPhone || '-'} ${voucher.claimedByEmail ? `• ${voucher.claimedByEmail}` : ''}</div>
+          </td>
+          <td>${formatDate(voucher.claimedAt)}</td>
+          <td><button class="btn" type="button" onclick="openQr('${voucher.code}')">QR</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function handleGenerate(event) {
+      event.preventDefault();
+      generateNotice.innerHTML = '';
+      const formData = new FormData(generateForm);
+      const payload = Object.fromEntries(formData.entries());
+      try {
+        const res = await fetch('/api/admin/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.message || 'Generate gagal');
+        showNotice(generateNotice, 'success', `${data.message} Voucher terbaru langsung masuk ke tabel.`);
+        await loadVouchers();
+      } catch (error) {
+        showNotice(generateNotice, 'error', error.message);
+      }
+    }
+
+    function openQr(code) {
+      const voucher = vouchers.find((item) => item.code === code);
+      if (!voucher) return;
+      qrModal.classList.add('show');
+      qrCodeLabel.textContent = code;
+      claimUrlInput.value = voucher.claimUrl;
+      qrCanvas.innerHTML = '';
+      qrInstance = new QRCode(qrCanvas, {
+        text: voucher.claimUrl,
+        width: 220,
+        height: 220,
+      });
+    }
+    window.openQr = openQr;
+
+    function closeQr() {
+      qrModal.classList.remove('show');
+      qrCanvas.innerHTML = '';
+    }
+
+    function setupRealtime() {
+      const source = new EventSource('/api/stream');
+      source.addEventListener('ready', () => {
+        serverNotice.className = 'notice success';
+      });
+      source.addEventListener('vouchers-updated', () => {
+        loadVouchers();
+      });
+      source.onerror = () => {
+        serverNotice.className = 'notice warn';
+        serverNotice.textContent = 'Koneksi realtime terputus. Dashboard akan tetap bisa dipakai, tetapi update otomatis mungkin tertunda.';
+      };
+    }
+
+    let searchTimer = null;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadVouchers, 250);
+    });
+    statusFilter.addEventListener('change', loadVouchers);
+    generateForm.addEventListener('submit', handleGenerate);
+    closeQrBtn.addEventListener('click', closeQr);
+    qrModal.addEventListener('click', (event) => {
+      if (event.target === qrModal) closeQr();
+    });
+    copyClaimUrlBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(claimUrlInput.value);
+        copyClaimUrlBtn.textContent = 'URL tersalin';
+        setTimeout(() => (copyClaimUrlBtn.textContent = 'Copy URL'), 1200);
+      } catch {
+        copyClaimUrlBtn.textContent = 'Gagal copy';
+        setTimeout(() => (copyClaimUrlBtn.textContent = 'Copy URL'), 1200);
+      }
+    });
+
+    fetchHealth();
+    loadVouchers();
+    setupRealtime();
+  </script>
+</body>
+</html>
