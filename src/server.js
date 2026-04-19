@@ -321,12 +321,10 @@ app.post('/api/claim', async (req, res) => {
   const name = String(req.body.name || '').trim();
   const phone = String(req.body.phone || '').trim();
   const email = String(req.body.email || '').trim();
+  const claimedByName = name || 'Anonymous';
 
   if (!code) {
     return res.status(400).json({ ok: false, message: 'Kode voucher wajib diisi.' });
-  }
-  if (!name) {
-    return res.status(400).json({ ok: false, message: 'Nama wajib diisi.' });
   }
 
   const client = await pool.connect();
@@ -362,7 +360,7 @@ app.post('/api/claim', async (req, res) => {
            claimed_at = NOW()
        WHERE voucher_code = $1
        RETURNING *`,
-      [code, name, phone || null, email || null],
+      [code, claimedByName, phone || null, email || null],
     );
 
     await client.query('COMMIT');

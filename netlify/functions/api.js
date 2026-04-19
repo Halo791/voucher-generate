@@ -355,12 +355,10 @@ async function handleClaim(event, origin) {
   const name = String(body.name || '').trim();
   const phone = String(body.phone || '').trim();
   const email = String(body.email || '').trim();
+  const claimedByName = name || 'Anonymous';
 
   if (!code) {
     return json(400, { ok: false, message: 'Kode voucher wajib diisi.' });
-  }
-  if (!name) {
-    return json(400, { ok: false, message: 'Nama wajib diisi.' });
   }
 
   const client = await pool.connect();
@@ -396,7 +394,7 @@ async function handleClaim(event, origin) {
            claimed_at = NOW()
        WHERE voucher_code = $1
        RETURNING *`,
-      [code, name, phone || null, email || null],
+      [code, claimedByName, phone || null, email || null],
     );
 
     await client.query('COMMIT');

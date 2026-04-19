@@ -40,46 +40,23 @@
         <div class="panel-heading">
           <div>
             <span class="eyebrow">Langkah 1</span>
-            <h2>Isi data claim</h2>
-            <p class="muted small">Info dasar dibutuhkan supaya admin tahu voucher sudah dipakai oleh siapa.</p>
+            <h2>Scan dan klaim</h2>
+            <p class="muted small">Tidak perlu isi nama, email, atau nomor HP. Cukup scan QR voucher, lalu sistem akan mengklaimnya otomatis.</p>
           </div>
         </div>
 
         <div class="notice">
           <strong>Tip cepat</strong>
-          <div class="small muted" style="margin-top: 6px;">Kalau kamu punya QR, klik scan. Kalau voucher berhasil diklaim lewat scan, sistem akan langsung menyiapkan voucher berikutnya.</div>
+          <div class="small muted" style="margin-top: 6px;">Arahkan kamera ke QR voucher, lalu sistem akan langsung claim tanpa langkah tambahan.</div>
         </div>
 
         <div id="voucherNotice" class="notice">Belum ada voucher yang dipilih.</div>
 
-        <form id="claimForm" class="stack">
-          <div class="field">
-            <label for="code">Kode voucher</label>
-            <input id="code" name="code" type="text" placeholder="Contoh: PROMO-20260419-AB12CD34" required />
-            <div class="hint">Kode akan otomatis diperiksa setelah diisi atau setelah QR dibaca.</div>
-          </div>
-
-          <div class="grid-2">
-            <div class="field">
-              <label for="name">Nama</label>
-              <input id="name" name="name" type="text" placeholder="Nama lengkap" required />
-            </div>
-            <div class="field">
-              <label for="phone">Nomor HP</label>
-              <input id="phone" name="phone" type="text" placeholder="08xxxxxxxxxx" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="email">Email</label>
-            <input id="email" name="email" type="email" placeholder="nama@email.com" />
-          </div>
-
-          <div class="action-bar">
-            <button class="btn btn-primary" type="submit">Claim Sekarang</button>
-            <button class="btn" id="checkButton" type="button">Cek Voucher</button>
-          </div>
-        </form>
+        <div class="field">
+          <label for="scannedCode">Kode voucher yang terbaca</label>
+          <input id="scannedCode" type="text" readonly placeholder="Kode akan muncul setelah scan QR" />
+          <div class="hint">Kode ini akan diisi otomatis dari QR, lalu voucher langsung diklaim.</div>
+        </div>
 
         <div id="claimResult"></div>
       </article>
@@ -115,14 +92,9 @@
   </main>
 
   <script>
-    const claimForm = document.getElementById('claimForm');
-    const codeInput = document.getElementById('code');
-    const nameInput = document.getElementById('name');
-    const phoneInput = document.getElementById('phone');
-    const emailInput = document.getElementById('email');
+    const scannedCodeInput = document.getElementById('scannedCode');
     const voucherNotice = document.getElementById('voucherNotice');
     const claimResult = document.getElementById('claimResult');
-    const checkButton = document.getElementById('checkButton');
     const startScannerBtn = document.getElementById('startScannerBtn');
     const stopScannerBtn = document.getElementById('stopScannerBtn');
     const scannerStatus = document.getElementById('scannerStatus');
@@ -169,54 +141,64 @@
       }
     }
 
-    async function checkVoucher() {
-      const code = codeInput.value.trim().toUpperCase();
-      if (!code) {
+    async function checkVoucher(code) {
+      const normalizedCode = String(code || scannedCodeInput.value || '').trim().toUpperCase();
+      if (!normalizedCode) {
         setVoucherNotice('warn', 'Masukkan kode voucher terlebih dahulu.');
         return;
       }
+      scannedCodeInput.value = normalizedCode;
       try {
-        const res = await fetch(`/api/voucher/${encodeURIComponent(code)}`);
+        const res = await fetch(`/api/voucher/${encodeURIComponent(normalizedCode)}`);
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.message || 'Voucher tidak valid');
 
         const voucher = data.voucher;
         if (voucher.status === 'claimed') {
-          setVoucherNotice('warn', `Voucher <strong>${voucher.code}</strong> sudah diklaim oleh <strong>${voucher.claimedByName || 'user lain'}</strong> pada ${formatDate(voucher.claimedAt)}.`);
+          setVoucherNotice('warn', `Voucher <strong>${voucher.code}</strong> sudah diklaim pada ${formatDate(voucher.claimedAt)}.`);
           return;
         }
         if (data.expired) {
           setVoucherNotice('error', `Voucher <strong>${voucher.code}</strong> sudah kedaluwarsa pada ${formatDate(voucher.expiresAt)}.`);
           return;
         }
-        setVoucherNotice('success', `Voucher <strong>${voucher.code}</strong> tersedia • ${voucher.title} • ${formatCurrency(voucher.promoValue)}${voucher.expiresAt ? ` • berlaku sampai ${formatDate(voucher.expiresAt)}` : ''}`);
+        setVoucherNotice('success', `Voucher <strong>${voucher.code}</strong> siap diklaim • ${voucher.title} • ${formatCurrency(voucher.promoValue)}${voucher.expiresAt ? ` • berlaku sampai ${formatDate(voucher.expiresAt)}` : ''}`);
       } catch (error) {
         setVoucherNotice('error', error.message);
       }
     }
 
-    async function handleClaim(event) {
-      event.preventDefault();
-      claimResult.innerHTML = '';
-      const claimedCode = codeInput.value.trim().toUpperCase();
-      const payload = {
-        code: claimedCode,
-        name: nameInput.value.trim(),
-        phone: phoneInput.value.trim(),
-        email: emailInput.value.trim(),
-      };
+    async function claimVoucher(code) {
+      const normalizedCode = String(code || scannedCodeInput.value || '').trim().toUpperCase();
+      if (!normalizedCode) {
+        setVoucherNotice('warn', 'Kode voucher belum terbaca.');
+        return;
+      }
+      scannedCodeInput.value = normalizedCode;
       try {
+        claimResult.innerHTML = '';
+        const preview = await fetch(`/api/voucher/${encodeURIComponent(normalizedCode)}`);
+        const previewData = await preview.json();
+        if (!preview.ok || !previewData.ok) throw new Error(previewData.message || 'Voucher tidak valid');
+        if (previewData.voucher.status === 'claimed') {
+          setVoucherNotice('warn', `Voucher <strong>${previewData.voucher.code}</strong> sudah diklaim.`);
+          return;
+        }
+        if (previewData.expired) {
+          setVoucherNotice('error', `Voucher <strong>${previewData.voucher.code}</strong> sudah kedaluwarsa.`);
+          return;
+        }
+
         const res = await fetch('/api/claim', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ code: normalizedCode }),
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.message || 'Claim gagal');
-        showNotice(claimResult, 'success', `Voucher <strong>${data.voucher.code}</strong> berhasil diklaim. Admin akan langsung melihat statusnya sebagai <strong>claimed</strong>.`);
-        setVoucherNotice('success', `Claim berhasil pada ${formatDate(data.voucher.claimedAt)}.`);
-        claimForm.reset();
-        codeInput.focus();
+        showNotice(claimResult, 'success', `Voucher <strong>${data.voucher.code}</strong> berhasil diklaim otomatis.`);
+        setVoucherNotice('success', `Voucher <strong>${data.voucher.code}</strong> sudah berhasil diklaim pada ${formatDate(data.voucher.claimedAt)}.`);
+        scannedCodeInput.value = '';
       } catch (error) {
         showNotice(claimResult, 'error', error.message);
       }
@@ -237,8 +219,8 @@
           { fps: 10, qrbox: { width: 220, height: 220 } },
           (decodedText) => {
             const parsedCode = parseCodeFromText(decodedText).trim().toUpperCase();
-            codeInput.value = parsedCode;
-            checkVoucher();
+            scannedCodeInput.value = parsedCode;
+            claimVoucher(parsedCode);
             stopScanner();
           },
           () => {}
@@ -269,19 +251,16 @@
       setScannerState('idle', 'Scanner dihentikan');
     }
 
-    checkButton.addEventListener('click', checkVoucher);
-    claimForm.addEventListener('submit', handleClaim);
     startScannerBtn.addEventListener('click', startScanner);
     stopScannerBtn.addEventListener('click', stopScanner);
-    codeInput.addEventListener('input', () => {
-      codeInput.value = codeInput.value.toUpperCase();
+    scannedCodeInput.addEventListener('input', () => {
+      scannedCodeInput.value = scannedCodeInput.value.toUpperCase();
     });
-    codeInput.addEventListener('change', checkVoucher);
 
     const prefilledCode = new URLSearchParams(window.location.search).get('code');
     if (prefilledCode) {
-      codeInput.value = prefilledCode.toUpperCase();
-      checkVoucher();
+      scannedCodeInput.value = prefilledCode.toUpperCase();
+      checkVoucher(prefilledCode);
     }
     setScannerButtons(false);
     setScannerState('idle', 'Scanner belum aktif');
