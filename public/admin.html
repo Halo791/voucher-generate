@@ -223,6 +223,11 @@
       return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
     }
 
+    function buildClaimUrl(code) {
+      const baseUrl = window.location.origin.replace(/\/$/, '');
+      return `${baseUrl}/user.html?code=${encodeURIComponent(code)}`;
+    }
+
     function showNotice(target, type, message) {
       target.innerHTML = `<div class="notice ${type}">${message}</div>`;
     }
@@ -370,10 +375,11 @@
       lastAutoOpenedCode = code;
       qrModal.classList.add('show');
       qrCodeLabel.textContent = code;
-      claimUrlInput.value = voucher.claimUrl;
+      const claimUrl = buildClaimUrl(code);
+      claimUrlInput.value = claimUrl;
       qrCanvas.innerHTML = '';
       qrInstance = new QRCode(qrCanvas, {
-        text: voucher.claimUrl,
+        text: claimUrl,
         width: 220,
         height: 220,
       });
