@@ -68,6 +68,27 @@ Environment variable minimum:
 - `PORT`
 - `APP_BASE_URL` → isi dengan domain aplikasi, mis. `https://voucher.domainanda.com`
 
+## Deploy ke Netlify
+
+Repository ini sudah disiapkan untuk Netlify:
+- folder `public/` dipakai sebagai static site
+- API berada di `netlify/functions/api.js`
+- route `/api/*` diarahkan otomatis ke Netlify Functions lewat `netlify.toml`
+
+Langkah deploy:
+1. Hubungkan repo ke Netlify
+2. Set build settings:
+   - `Build command`: kosongkan
+   - `Publish directory`: `public`
+   - `Functions directory`: `netlify/functions`
+3. Tambahkan environment variable:
+   - `DATABASE_URL`
+   - `APP_BASE_URL` opsional, jika ingin claim URL selalu mengarah ke domain tertentu
+
+Catatan Netlify:
+- Fitur realtime SSE di dashboard admin akan otomatis fallback ke polling setiap 15 detik jika environment hosting tidak mendukung stream panjang.
+- Karena frontend memakai path `/api/...`, tidak perlu ganti URL di HTML saat pindah hosting.
+
 ## Catatan produksi
 - Saat ini dashboard admin belum memakai login.
 - Untuk penggunaan publik, tambahkan autentikasi admin.

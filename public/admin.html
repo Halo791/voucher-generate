@@ -326,16 +326,36 @@
     }
 
     function setupRealtime() {
-      const source = new EventSource('/api/stream');
+      let pollTimer = null;
+      let source = null;
+
+      const startPolling = (message) => {
+        if (!pollTimer) {
+          pollTimer = setInterval(loadVouchers, 15000);
+        }
+        if (message) {
+          serverNotice.className = 'notice warn';
+          serverNotice.textContent = message;
+        }
+      };
+
+      if (!window.EventSource) {
+        startPolling('Realtime browser tidak tersedia. Dashboard menggunakan refresh otomatis setiap 15 detik.');
+        return;
+      }
+
+      source = new EventSource('/api/stream');
       source.addEventListener('ready', () => {
         serverNotice.className = 'notice success';
+        serverNotice.textContent = 'Realtime aktif. Dashboard akan diperbarui otomatis saat ada perubahan voucher.';
       });
       source.addEventListener('vouchers-updated', () => {
         loadVouchers();
       });
       source.onerror = () => {
-        serverNotice.className = 'notice warn';
-        serverNotice.textContent = 'Koneksi realtime terputus. Dashboard akan tetap bisa dipakai, tetapi update otomatis mungkin tertunda.';
+        if (source) source.close();
+        source = null;
+        startPolling('Koneksi realtime tidak tersedia di hosting ini. Dashboard memakai refresh otomatis setiap 15 detik.');
       };
     }
 
